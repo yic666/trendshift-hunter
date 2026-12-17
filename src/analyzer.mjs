@@ -505,3 +505,46 @@ ${draftDemoPs1 || '(无)'}
     usage: res.usage,
   };
 }
+
+/**
+ * Synthesize a curated, no-fluff Top 3 Weekly Digest from recent reports.
+ */
+export async function generateWeeklyDigest(gatewayUrl, model, reportSummaries, days) {
+  const catalog = reportSummaries
+    .map(
+      (r, idx) =>
+        `### ${idx + 1}. ${r.repo} (${r.date} | ${r.provider || '?'} | Docker实跑: ${r.sandboxExecuted ? '是' : '否'} | 文件: ${r.file})\n标题：${r.title}\n摘录：\n${r.excerpt}`,
+    )
+    .join('\n\n');
+
+  const prompt = `你是一名挑剔的开源项目毒舌主编。下面是过去 ${days} 天里自动生成的 ${reportSummaries.length} 份 Trendshift 开源项目拆解报告摘录。
+
+用户平时没时间逐篇翻完这 ${reportSummaries.length} 份报告，请你帮他做一次**高密度、去水分的 Top 3 精选周报**（控制在 3 分钟可读完）：
+
+1. **本期 Top 3 必看/必玩推荐**：选出最值得动手试玩的 3 个项目，说明为什么它比其他项目更有意思/更有工程含金量，以及一句话上手切入点；
+2. **其余项目一句话速览表**：把剩下项目按主题归类，每个一句话概括+标注「值得留存 / 可跳过」；
+3. **避坑与观察**：指出本期里哪些项目雷声大雨点小、或者只是早期概念/未在沙箱跑通，以及本周 Trendshift 的 1–2 个技术风向。
+
+=== 报告素材 ===
+${catalog}
+
+请直接输出结构清晰的中文 Markdown 周报（以 \`# Trendshift 精选周报\` 开头，不要多余开场白）。`;
+
+  const res = await chatCompletion(gatewayUrl, {
+    model,
+    messages: [
+      {
+        role: 'system',
+        content: 'You are a sharp, concise Chinese open-source newsletter editor. No fluff, grounded only in the provided report excerpts.',
+      },
+      { role: 'user', content: prompt },
+    ],
+    temperature: 0.35,
+    timeoutMs: 180000,
+  });
+
+  return {
+    digestMd: res.content.trim() + '\n',
+    usage: res.usage,
+  };
+}

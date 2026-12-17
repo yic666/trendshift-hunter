@@ -107,9 +107,10 @@ function listReports() {
   return files.map((file) => {
     const fullPath = path.join(REPORTS_DIR, file);
     const stat = fs.statSync(fullPath);
+    const isDigest = file.includes('WEEKLY_DIGEST');
     const m = file.match(/^(\d{4}-\d{2}-\d{2})_(.+)__(.+)\.md$/);
-    const date = m ? m[1] : stat.mtime.toISOString().slice(0, 10);
-    const repoName = m ? `${m[2]}/${m[3]}` : file.replace(/\.md$/, '');
+    const date = m ? m[1] : file.slice(0, 10);
+    const repoName = isDigest ? 'Weekly Digest' : (m ? `${m[2]}/${m[3]}` : file.replace(/\.md$/, ''));
     const safeName = m ? `${m[2]}__${m[3]}` : null;
     const sandboxDir = safeName ? path.join(SANDBOX_DIR, safeName) : null;
     const hasSandbox = Boolean(sandboxDir && fs.existsSync(sandboxDir));
@@ -137,6 +138,7 @@ function listReports() {
       provider: seenMeta?.provider || null,
       model: seenMeta?.model || null,
       safeName,
+      isDigest,
     };
   });
 }
@@ -158,22 +160,14 @@ function getScheduledTaskStatus() {
   }
 }
 
-function startHuntProcess(opts = {}) {
+function startCliJob(subcommand, args, opts = {}) {
   if (activeHunt) {
-    throw new Error('已有一个 Hunt 任务正在运行中，请等待当前任务完成。');
+    throw new Error('已有一个任务正在运行中，请等待当前任务完成。');
   }
-  const args = ['--use-env-proxy', path.join(ROOT, 'src', 'cli.mjs'), 'hunt'];
-  if (opts.force) args.push('--force');
-  if (opts.dryRun) args.push('--dry-run');
-  if (opts.provider) args.push('--provider', String(opts.provider));
-  if (opts.model) args.push('--model', String(opts.model));
-  if (opts.noClone) args.push('--no-clone');
-  if (opts.noSandbox) args.push('--no-sandbox');
-  if (opts.noSync) args.push('--no-sync');
-
+  const fullArgs = ['--use-env-proxy', path.join(ROOT, 'src', 'cli.mjs'), subcommand, ...args];
   huntLogs = [];
   const startedAt = new Date().toISOString();
-  const child = spawn(process.execPath, args, {
+  const child = spawn(process.execPath, fullArgs, {
     cwd: ROOT,
     env: {
       ...process.env,
@@ -182,7 +176,7 @@ function startHuntProcess(opts = {}) {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
-  activeHunt = { pid: child.pid, startedAt, opts };
+  activeHunt = { pid: child.pid, startedAt, subcommand, opts };
   broadcastSse('start', activeHunt);
 
   const pushLines = (chunk, stream) => {
@@ -209,6 +203,28 @@ function startHuntProcess(opts = {}) {
   });
 
   return activeHunt;
+}
+
+function startHuntProcess(opts = {}) {
+  const args = [];
+  if (opts.force) args.push('--force');
+  if (opts.dryRun) args.push('--dry-run');
+  if (opts.repo) args.push('--repo', String(opts.repo));
+  if (opts.provider) args.push('--provider', String(opts.provider));
+  if (opts.model) args.push('--model', String(opts.model));
+  if (opts.noClone) args.push('--no-clone');
+  if (opts.noSandbox) args.push('--no-sandbox');
+  if (opts.noSync) args.push('--no-sync');
+  return startCliJob('hunt', args, opts);
+}
+
+function startDigestProcess(opts = {}) {
+  const args = [];
+  if (opts.days) args.push('--days', String(opts.days));
+  if (opts.provider) args.push('--provider', String(opts.provider));
+  if (opts.model) args.push('--model', String(opts.model));
+  if (opts.noSync) args.push('--no-sync');
+  return startCliJob('digest', args, opts);
 }
 
 const handleRequest = async (req, res) => {
@@ -376,6 +392,13 @@ const handleRequest = async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/hunt') {
       const body = await readBody(req);
       const job = startHuntProcess(body);
+      sendJson(res, 202, { ok: true, job });
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/digest') {
+      const body = await readBody(req);
+      const job = startDigestProcess(body);
       sendJson(res, 202, { ok: true, job });
       return;
     }

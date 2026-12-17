@@ -9,6 +9,7 @@ import {
   crossReviewReport,
   expandDeepInspection,
   generateReportAndDemo,
+  generateWeeklyDigest,
   pickBestRepo,
   planDeepInspection,
   readSelectedSourceFiles,
@@ -159,23 +160,6 @@ async function cmdHunt(config, flags) {
   console.log(`Selected provider: ${chosenTrigger.provider} | model: ${model}`);
   console.log(`Trigger reason:    ${chosenTrigger.reason}`);
 
-  const allCandidates = await fetchTrendshiftCandidates(config);
-  const unseen = allCandidates.filter((r) => !seen[r.fullName.toLowerCase()]);
-  if (unseen.length === 0) {
-    console.log('All current Trendshift candidates have already been processed.');
-    return;
-  }
-
-  console.log(`Candidates: ${allCandidates.length} total, ${unseen.length} unseen.`);
-
-  if (flags['dry-run']) {
-    console.log('\n[DRY RUN] Would call Magpie gateway to pick from top unseen repos:');
-    unseen.slice(0, 8).forEach((r, i) => {
-      console.log(`  ${i + 1}. ${r.fullName} (★ ${r.stars ?? '?'}, ${r.language || '?'}) - ${r.description || ''}`);
-    });
-    return;
-  }
-
   const deepCfg = config.deepMode || {};
   const deepEnabled = deepCfg.enabled !== false && !flags['shallow'];
   const maxFilesPerRound = Number(deepCfg.maxFilesPerRound || 6);
@@ -183,10 +167,78 @@ async function cmdHunt(config, flags) {
   const maxSandboxRetries = deepEnabled ? Number(deepCfg.maxSandboxRetries ?? 2) : 0;
   const usageList = [];
 
-  console.log('\n1/7 Selecting most interesting project...');
-  const { repo, pick, usage: pickUsage } = await pickBestRepo(gw, model, unseen, config.trendshift?.interests);
-  usageList.push(pickUsage);
-  console.log(`Picked: ${repo.fullName} — ${pick.title || ''}`);
+  let repo = null;
+  let pick = null;
+
+  if (flags.repo) {
+    const cleanRepo = String(flags.repo).trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
+    const parts = cleanRepo.split('/');
+    if (parts.length !== 2 || !parts[0] || !parts[1]) {
+      throw new Error(`Invalid --repo format "${flags.repo}". Expected owner/repo.`);
+    }
+    const [owner, repoName] = parts;
+    console.log(`\n1/7 Targeted re-hunt requested for ${cleanRepo}...`);
+    let ghMeta = {};
+    try {
+      const headers = { 'User-Agent': 'trendshift-hunter/0.1', Accept: 'application/vnd.github+json' };
+      if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+      const res = await fetch(`https://api.github.com/repos/${cleanRepo}`, { headers, signal: AbortSignal.timeout(10000) });
+      if (res.ok) {
+        const d = await res.json();
+        ghMeta = {
+          description: d.description || '',
+          stars: d.stargazers_count ?? null,
+          language: d.language || 'Unknown',
+          topics: Array.isArray(d.topics) ? d.topics : [],
+          license: d.license?.spdx_id || '',
+        };
+      }
+    } catch {
+      // continue without GitHub metadata
+    }
+    repo = {
+      owner,
+      repo: repoName,
+      fullName: cleanRepo,
+      url: `https://github.com/${cleanRepo}`,
+      cloneUrl: `https://github.com/${cleanRepo}.git`,
+      ...ghMeta,
+    };
+    pick = {
+      fullName: cleanRepo,
+      title: `${cleanRepo} 深度拆解与实测`,
+      reason: `用户指定深度重跑/深挖 ${cleanRepo}`,
+      demoIdea: '在沙箱验证构建与核心功能，并生成 Windows 11 一键试玩脚本',
+    };
+    if (flags['dry-run']) {
+      console.log(`[DRY RUN] Would run Deep Mode re-hunt on ${repo.fullName} (★ ${repo.stars ?? '?'}, ${repo.language || '?'})`);
+      return;
+    }
+  } else {
+    const allCandidates = await fetchTrendshiftCandidates(config);
+    const unseen = allCandidates.filter((r) => !seen[r.fullName.toLowerCase()]);
+    if (unseen.length === 0) {
+      console.log('All current Trendshift candidates have already been processed.');
+      return;
+    }
+
+    console.log(`Candidates: ${allCandidates.length} total, ${unseen.length} unseen.`);
+
+    if (flags['dry-run']) {
+      console.log('\n[DRY RUN] Would call provider to pick from top unseen repos:');
+      unseen.slice(0, 8).forEach((r, i) => {
+        console.log(`  ${i + 1}. ${r.fullName} (★ ${r.stars ?? '?'}, ${r.language || '?'}) - ${r.description || ''}`);
+      });
+      return;
+    }
+
+    console.log('\n1/7 Selecting most interesting project...');
+    const picked = await pickBestRepo(gw, model, unseen, config.trendshift?.interests);
+    repo = picked.repo;
+    pick = picked.pick;
+    usageList.push(picked.usage);
+    console.log(`Picked: ${repo.fullName} — ${pick.title || ''}`);
+  }
 
   const runConfig = flags['no-clone']
     ? { ...config, demo: { ...config.demo, enableClone: false } }
@@ -370,6 +422,80 @@ async function cmdHunt(config, flags) {
   console.log('\nDone!');
 }
 
+async function cmdDigest(config, flags) {
+  const days = Number(flags.days || 7);
+  const gw = readMagpieGatewayUrl(config);
+  const quotaResult = evaluateQuotas(config);
+  const history = readJson(path.join(STATE_DIR, 'run-history.json'), []);
+  const byRepo = new Map();
+  for (const h of history) {
+    if (h.repo) byRepo.set(h.repo.toLowerCase(), h);
+  }
+
+  if (!fs.existsSync(REPORTS_DIR)) {
+    throw new Error('No reports directory found yet.');
+  }
+
+  const cutoffMs = Date.now() - days * 24 * 3600 * 1000;
+  const allFiles = fs
+    .readdirSync(REPORTS_DIR)
+    .filter((f) => f.endsWith('.md') && !f.includes('WEEKLY_DIGEST'))
+    .sort()
+    .reverse();
+
+  const selected = allFiles.filter((f) => {
+    const stat = fs.statSync(path.join(REPORTS_DIR, f));
+    return stat.mtimeMs >= cutoffMs;
+  });
+  const targetFiles = (selected.length > 0 ? selected : allFiles).slice(0, 30);
+  if (targetFiles.length === 0) {
+    throw new Error('No project reports found to summarize.');
+  }
+
+  let provider = flags.provider ? String(flags.provider).toLowerCase() : null;
+  if (!provider) {
+    if (quotaResult.triggers.length > 0) {
+      provider = quotaResult.triggers[0].provider;
+    } else {
+      const active = quotaResult.accounts.find((a) => !a.excluded && !a.hardBlocked);
+      provider = active ? active.provider : (config.allowedProviders || ['codex'])[0];
+    }
+  }
+  const model = await resolveModelForProvider(gw, provider, config, flags.model);
+  console.log(`Generating Top 3 Weekly Digest (${targetFiles.length} reports, last ${days}d) via ${provider} / ${model}...`);
+
+  const summaries = targetFiles.map((file) => {
+    const raw = fs.readFileSync(path.join(REPORTS_DIR, file), 'utf8');
+    const lines = raw.split(/\r?\n/);
+    const title = (lines.find((l) => l.startsWith('# ')) || file).replace(/^#\s+/, '');
+    const m = file.match(/^(\d{4}-\d{2}-\d{2})_(.+)__(.+)\.md$/);
+    const date = m ? m[1] : '';
+    const repo = m ? `${m[2]}/${m[3]}` : file;
+    const meta = byRepo.get(repo.toLowerCase()) || {};
+    return {
+      file,
+      date,
+      repo,
+      title,
+      provider: meta.provider || '?',
+      sandboxExecuted: Boolean(meta.sandboxExecuted),
+      excerpt: raw.slice(0, 1400),
+    };
+  });
+
+  const { digestMd } = await generateWeeklyDigest(gw, model, summaries, days);
+  const dateTag = new Date().toISOString().slice(0, 10);
+  const digestPath = path.join(REPORTS_DIR, `${dateTag}_WEEKLY_DIGEST.md`);
+  fs.writeFileSync(digestPath, digestMd, 'utf8');
+  console.log(`Weekly Digest saved: ${digestPath}`);
+
+  if (!flags['no-sync']) {
+    const syncRes = syncReportToDrive(digestPath, config);
+    console.log(syncRes.synced ? `Synced digest to ${syncRes.remote}` : `Sync skipped/failed: ${syncRes.reason}`);
+  }
+  console.log('\nDone!');
+}
+
 async function main() {
   const { cmd, flags } = parseArgs(process.argv.slice(2));
   const config = loadConfig();
@@ -381,8 +507,10 @@ async function main() {
     await cmdFetch(config);
   } else if (cmd === 'hunt') {
     await cmdHunt(config, flags);
+  } else if (cmd === 'digest') {
+    await cmdDigest(config, flags);
   } else {
-    console.error(`Unknown command: ${cmd}. Use: status | fetch | hunt`);
+    console.error(`Unknown command: ${cmd}. Use: status | fetch | hunt | digest`);
     process.exit(1);
   }
 }

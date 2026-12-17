@@ -42,8 +42,12 @@ npm run dry-run
 # 4. 按配额规则执行一次（仅在有临期富余窗口时触发）
 npm run hunt
 
-# 5. 强制立刻执行一次（可指定 --provider agy-claude / codex / grok / opencode-go / codex-cli / claude-cli / openai-custom）
+# 5. 强制立刻执行一次（可指定 --provider 或 --repo owner/repo 深度重跑单个项目）
 node --use-env-proxy src/cli.mjs hunt --force --provider agy-claude
+node --use-env-proxy src/cli.mjs hunt --force --repo owner/repo
+
+# 6. 生成过去 7 天所有报告的 Top 3 精选周报（自动同步）
+npm run digest
 ```
 
 ---

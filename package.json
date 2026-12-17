@@ -10,6 +10,7 @@
     "fetch": "node --use-env-proxy src/cli.mjs fetch",
     "dry-run": "node --use-env-proxy src/cli.mjs hunt --dry-run",
     "hunt": "node --use-env-proxy src/cli.mjs hunt",
-    "hunt:force": "node --use-env-proxy src/cli.mjs hunt --force"
+    "hunt:force": "node --use-env-proxy src/cli.mjs hunt --force",
+    "digest": "node --use-env-proxy src/cli.mjs digest"
   }
 }

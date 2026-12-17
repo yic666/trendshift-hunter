@@ -258,7 +258,10 @@
         <div class="card" style="padding:12px;">
           <h2 style="margin-bottom:10px;">
             已生成报告
-            <button class="btn secondary" style="padding:4px 9px;font-size:11px;" onclick="openFolder('reports')">打开目录</button>
+            <div style="display:flex;gap:6px;">
+              <button class="btn green" style="padding:4px 9px;font-size:11px;" onclick="triggerDigest()">生成 Top 3 周报</button>
+              <button class="btn secondary" style="padding:4px 9px;font-size:11px;" onclick="openFolder('reports')">目录</button>
+            </div>
           </h2>
           <div id="reportList" class="report-list"></div>
         </div>
@@ -269,6 +272,7 @@
               <button class="btn secondary" id="btnViewDemo" onclick="switchReportView('demo')">RUN_DEMO.ps1</button>
             </div>
             <div style="display:flex;gap:8px;">
+              <button class="btn" id="btnRehunt" style="display:none;" onclick="rehuntCurrentReport()">深度模式重跑</button>
               <button class="btn secondary" id="btnCopyDemo" style="display:none;" onclick="copyDemo()">复制脚本</button>
               <button class="btn secondary" id="btnOpenSandbox" style="display:none;" onclick="openCurrentSandbox()">打开沙箱目录</button>
             </div>
@@ -290,7 +294,7 @@
         <div style="overflow-x:auto;">
           <table class="cand-table">
             <thead>
-              <tr><th>#</th><th>仓库</th><th>Stars / 语言</th><th>状态</th><th>简介</th></tr>
+              <tr><th>#</th><th>仓库</th><th>Stars / 语言</th><th>状态</th><th>简介</th><th>操作</th></tr>
             </thead>
             <tbody id="candBody"></tbody>
           </table>
@@ -570,6 +574,7 @@
             <div class="r-meta">
               <span>${esc(r.date)}</span>
               <span>${esc(r.repo)}</span>
+              ${r.isDigest ? '<span class="badge warn">Top 3 周报</span>' : ''}
               ${r.provider ? `<span class="badge">${esc(r.provider)}</span>` : ''}
               ${r.hasDemo ? '<span class="badge green">Demo</span>' : ''}
             </div>
@@ -633,6 +638,7 @@
       };
       document.getElementById('reportMdView').innerHTML = renderMarkdown(data.markdown || '');
       document.getElementById('reportDemoView').textContent = data.demoScript || '该报告没有附带 RUN_DEMO.ps1 脚本。';
+      document.getElementById('btnRehunt').style.display = state.currentReport.meta && !state.currentReport.meta.isDigest ? 'inline-block' : 'none';
       document.getElementById('btnCopyDemo').style.display = data.demoScript ? 'inline-block' : 'none';
       document.getElementById('btnOpenSandbox').style.display = data.sandboxPath ? 'inline-block' : 'none';
       switchReportView('md');
@@ -686,6 +692,7 @@
             <td>★ ${r.stars ?? '?'} · ${esc(r.language || '?')}</td>
             <td>${r.seen ? '<span class="badge muted">已分析</span>' : '<span class="badge green">未读</span>'}</td>
             <td>${esc(r.description || '')}</td>
+            <td><button class="btn secondary" style="padding:4px 9px;font-size:11px;white-space:nowrap;" onclick="rehuntRepo('${esc(r.fullName)}')">指定深挖</button></td>
           </tr>`).join('');
       } catch (err) {
         document.getElementById('candStatus').textContent = '抓取失败: ' + err.message;
@@ -760,6 +767,56 @@
       span.textContent = text;
       el.appendChild(span);
       el.scrollTop = el.scrollHeight;
+    }
+
+    function switchToTab(tabName) {
+      document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
+      document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + tabName));
+    }
+
+    async function rehuntRepo(repoFullName) {
+      switchToTab('overview');
+      document.getElementById('liveLog').textContent = '';
+      const body = {
+        dryRun: false,
+        force: true,
+        repo: repoFullName,
+        provider: document.getElementById('huntProvider').value || undefined,
+        model: document.getElementById('huntModel').value || undefined,
+        noClone: document.getElementById('chkNoClone').checked,
+        noSandbox: document.getElementById('chkNoSandbox').checked,
+        noSync: document.getElementById('chkNoSync').checked,
+      };
+      const res = await fetch('/api/hunt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) appendLog('启动失败: ' + (data.error || res.status) + '\n', true);
+    }
+
+    function rehuntCurrentReport() {
+      const repo = state.currentReport?.meta?.repo;
+      if (repo && repo.includes('/')) rehuntRepo(repo);
+    }
+
+    async function triggerDigest() {
+      switchToTab('overview');
+      document.getElementById('liveLog').textContent = '';
+      const body = {
+        days: 7,
+        provider: document.getElementById('huntProvider').value || undefined,
+        model: document.getElementById('huntModel').value || undefined,
+        noSync: document.getElementById('chkNoSync').checked,
+      };
+      const res = await fetch('/api/digest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) appendLog('启动失败: ' + (data.error || res.status) + '\n', true);
     }
 
     async function triggerHunt(dryRun) {
