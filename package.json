@@ -1,0 +1,15 @@
+{
+  "name": "trendshift-hunter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Quota-aware Trendshift.io hunter that uses expiring Magpie subscription quotas to analyze trending repos and prepare runnable demos.",
+  "scripts": {
+    "ui": "node --use-env-proxy src/server.mjs",
+    "status": "node --use-env-proxy src/cli.mjs status",
+    "fetch": "node --use-env-proxy src/cli.mjs fetch",
+    "dry-run": "node --use-env-proxy src/cli.mjs hunt --dry-run",
+    "hunt": "node --use-env-proxy src/cli.mjs hunt",
+    "hunt:force": "node --use-env-proxy src/cli.mjs hunt --force"
+  }
+}

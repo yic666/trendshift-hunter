@@ -1,0 +1,103 @@
+{
+  "magpie": {
+    "enabled": true,
+    "configDir": "~/.config/magpie",
+    "gatewayFallbackUrl": "http://127.0.0.1:3425"
+  },
+  "cli": {
+    "agy": {
+      "enabled": true
+    },
+    "codex": {
+      "enabled": true
+    },
+    "claude": {
+      "enabled": true
+    }
+  },
+  "openaiApis": [
+    {
+      "id": "openai-custom",
+      "name": "DeepSeek / OpenRouter / Ollama",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "model": "deepseek-chat",
+      "enabled": false
+    }
+  ],
+  "excludedProviders": [
+    "antigravity"
+  ],
+  "allowedProviders": [
+    "codex",
+    "grok",
+    "opencode-go",
+    "deepseek",
+    "my",
+    "agy-gemini",
+    "agy-claude",
+    "codex-cli",
+    "claude-cli",
+    "openai-custom"
+  ],
+  "providerModels": {
+    "codex": "codex/gpt-6.1-sol",
+    "grok": "grok/grok-4.7",
+    "opencode-go": "opencode-go/deepseek-v4.1-flash",
+    "deepseek": "deepseek/deepseek-v4-pro",
+    "my": "my/deepseek-v4-pro",
+    "agy-gemini": "agy/gemini-4-neon-medium",
+    "agy-claude": "agy/claude-sonnet-5-5-medium",
+    "codex-cli": "cli/codex/default",
+    "claude-cli": "cli/claude/default"
+  },
+  "quotaRules": {
+    "weeklyTriggerHoursBeforeReset": 24,
+    "weeklyMaxUsedPercent": 70,
+    "monthlyTriggerHoursBeforeReset": 72,
+    "monthlyMaxUsedPercent": 80,
+    "hardStopUsedPercent": 80,
+    "minHoursBetweenRuns": 6,
+    "maxReposPerRun": 1
+  },
+  "deepMode": {
+    "enabled": true,
+    "maxSourceRounds": 2,
+    "maxFilesPerRound": 6,
+    "maxSourceChars": 68000,
+    "maxSandboxRetries": 2,
+    "enableCrossReview": true,
+    "reviewerProvider": "auto"
+  },
+  "trendshift": {
+    "url": "https://trendshift.io/",
+    "maxCandidates": 20,
+    "interests": "不限领域，优先有创意、好玩、工程巧妙、或开箱即用的工具/玩具/Agent/效率/3D/游戏/极客项目"
+  },
+  "demo": {
+    "enableClone": true,
+    "shallowDepth": 1,
+    "maxContextChars": 32000
+  },
+  "sandboxRunner": {
+    "mode": "off",
+    "sshHost": "",
+    "remoteWorkDir": "/tmp/trendshift-sandbox",
+    "cpus": "1",
+    "memory": "900m",
+    "pidsLimit": 256,
+    "timeoutSec": 120,
+    "skipHeavyCompile": true,
+    "images": {
+      "node": "node:22-alpine",
+      "python": "python:3.12-slim",
+      "go": "golang:1.23-alpine",
+      "shell": "alpine:3.20"
+    }
+  },
+  "sync": {
+    "enableRclone": false,
+    "rcloneRemote": "gdrive:Trendshift精选",
+    "localDir": ""
+  }
+}

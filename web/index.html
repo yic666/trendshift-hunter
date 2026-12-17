@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trendshift Hunter · Magpie 临期额度猎手</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2f;
+      --panel-2: #17213a;
+      --border: #263354;
+      --text: #e6ecf8;
+      --muted: #8ea0c5;
+      --accent: #60a5fa;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --purple: #a78bfa;
+      --radius: 12px;
+      --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      --sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #162242 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(12px);
+      background: rgba(11, 16, 32, 0.85);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 34px; height: 34px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #071022;
+    }
+    .brand h1 { margin: 0; font-size: 17px; letter-spacing: 0.2px; }
+    .brand .sub { font-size: 12px; color: var(--muted); }
+    .header-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 12px;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-2); }
+    .dot.warn { background: var(--warn); }
+    .dot.danger { background: var(--danger); }
+    .dot.pulse { animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    nav.tabs {
+      display: flex; gap: 8px; padding: 14px 24px 0; border-bottom: 1px solid var(--border);
+      background: rgba(18, 26, 47, 0.45); overflow-x: auto;
+    }
+    .tab-btn {
+      background: transparent; border: none; color: var(--muted);
+      padding: 10px 16px; font-size: 14px; font-weight: 600; cursor: pointer;
+      border-bottom: 2px solid transparent; transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    main { max-width: 1380px; margin: 0 auto; padding: 20px 24px 48px; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+    .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; display: flex; align-items: center; justify-content: space-between; }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+      background: rgba(96, 165, 250, 0.15); color: var(--accent); border: 1px solid rgba(96, 165, 250, 0.3);
+    }
+    .badge.green { background: rgba(52, 211, 153, 0.15); color: var(--accent-2); border-color: rgba(52, 211, 153, 0.3); }
+    .badge.warn { background: rgba(251, 191, 36, 0.15); color: var(--warn); border-color: rgba(251, 191, 36, 0.3); }
+    .badge.danger { background: rgba(248, 113, 113, 0.15); color: var(--danger); border-color: rgba(248, 113, 113, 0.3); }
+    .badge.muted { background: rgba(142, 160, 197, 0.12); color: var(--muted); border-color: var(--border); }
+
+    .banner {
+      padding: 13px 16px; border-radius: var(--radius); margin-bottom: 18px;
+      border: 1px solid rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.08);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .banner.idle { border-color: var(--border); background: var(--panel); }
+
+    .win-row { margin-top: 10px; }
+    .win-meta { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .bar-bg { height: 7px; border-radius: 999px; background: #1e2947; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width 0.3s; }
+    .bar-fill.warn { background: linear-gradient(90deg, var(--warn), #f97316); }
+    .bar-fill.danger { background: var(--danger); }
+
+    .btn {
+      background: var(--accent); color: #071022; border: none; border-radius: 8px;
+      padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .btn.green { background: var(--accent-2); color: #052016; }
+
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+    label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); flex: 1; min-width: 150px; }
+    input[type="text"], input[type="number"], select, textarea {
+      background: #0d1427; color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font-size: 13px; font-family: inherit;
+    }
+    textarea { min-height: 76px; resize: vertical; }
+    label.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+
+    .terminal {
+      background: #070b15; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; font-family: var(--mono); font-size: 12px; line-height: 1.55;
+      color: #c8d6f0; max-height: 360px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+    }
+    .terminal .err { color: var(--danger); }
+
+    /* Reports split layout */
+    .split { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
+    @media (max-width: 960px) { .split { grid-template-columns: 1fr; } }
+    .report-list { display: flex; flex-direction: column; gap: 8px; max-height: 75vh; overflow-y: auto; }
+    .report-item {
+      padding: 11px 13px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel-2); cursor: pointer; transition: border-color 0.15s;
+    }
+    .report-item:hover, .report-item.active { border-color: var(--accent); background: #1c2948; }
+    .report-item .r-title { font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+    .report-item .r-meta { font-size: 11px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* Markdown rendering */
+    .md-body { line-height: 1.7; font-size: 14px; color: #dbe4f5; }
+    .md-body h1 { font-size: 21px; margin: 0 0 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .md-body h2 { font-size: 17px; margin: 20px 0 10px; color: #93c5fd; }
+    .md-body h3 { font-size: 15px; margin: 16px 0 8px; color: #c4b5fd; }
+    .md-body blockquote {
+      margin: 10px 0; padding: 8px 14px; border-left: 3px solid var(--accent);
+      background: rgba(96, 165, 250, 0.08); border-radius: 0 8px 8px 0; color: var(--muted); font-size: 13px;
+    }
+    .md-body pre {
+      background: #070b15; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.5;
+    }
+    .md-body code {
+      background: rgba(148, 163, 184, 0.16); padding: 1px 5px; border-radius: 4px;
+      font-family: var(--mono); font-size: 12.5px;
+    }
+    .md-body pre code { background: transparent; padding: 0; }
+    .md-body table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+    .md-body th, .md-body td { border: 1px solid var(--border); padding: 7px 10px; text-align: left; }
+    .md-body th { background: var(--panel-2); }
+    .md-body ul, .md-body ol { padding-left: 22px; }
+
+    .cand-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .cand-table th, .cand-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    .cand-table th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">TH</div>
+      <div>
+        <h1>Trendshift Hunter</h1>
+        <div class="sub">Magpie 临期额度自动猎手 · 深度拆解 &amp; 本地沙箱 Demo</div>
+      </div>
+    </div>
+    <div class="header-meta">
+      <span class="pill" id="gwPill"><span class="dot"></span>网关检测中...</span>
+      <span class="pill" id="taskPill"><span class="dot warn"></span>计划任务检测中...</span>
+      <span class="pill" id="huntPill" style="display:none"><span class="dot pulse"></span>Hunt 运行中</span>
+      <button class="btn secondary" onclick="loadOverview()">刷新状态</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="overview">额度看板与控制台</button>
+    <button class="tab-btn" data-tab="reports">报告与 Demo (<span id="reportCount">0</span>)</button>
+    <button class="tab-btn" data-tab="candidates">Trendshift 候选榜</button>
+    <button class="tab-btn" data-tab="settings">规则配置与巡检日志</button>
+  </nav>
+
+  <main>
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-pane active">
+      <div id="triggerBanner" class="banner idle">正在读取 Magpie quotas.json ...</div>
+      <div class="grid-2">
+        <div>
+          <h2 style="margin:0 0 12px;font-size:15px;">Provider 实时配额</h2>
+          <div id="quotaCards" class="grid-cards"></div>
+        </div>
+        <div class="card">
+          <h2>手动触发控制台 <span class="muted" id="runStateLabel">空闲</span></h2>
+          <div class="form-row">
+            <label class="field">
+              指定 Provider（留空按临期自动选）
+              <select id="huntProvider">
+                <option value="">自动（优先临期富余）</option>
+                <option value="codex">codex (Magpie)</option>
+                <option value="grok">grok (Magpie)</option>
+                <option value="opencode-go">opencode-go (Magpie)</option>
+                <option value="agy-gemini">agy-gemini (官方直连)</option>
+                <option value="agy-claude">agy-claude (官方直连)</option>
+                <option value="deepseek">deepseek (Magpie)</option>
+                <option value="my">my (Magpie)</option>
+              </select>
+            </label>
+            <label class="field">
+              指定模型（可选）
+              <select id="huntModel">
+                <option value="">跟随配置默认模型</option>
+              </select>
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="chk"><input type="checkbox" id="chkForce" checked /> 忽略冷却间隔 (--force)</label>
+            <label class="chk"><input type="checkbox" id="chkNoClone" /> 不克隆沙箱</label>
+            <label class="chk"><input type="checkbox" id="chkNoSandbox" /> 跳过 Docker 实跑</label>
+            <label class="chk"><input type="checkbox" id="chkNoSync" /> 不同步 Drive</label>
+          </div>
+          <div class="form-row">
+            <button class="btn secondary" id="btnDryRun" onclick="triggerHunt(true)">Dry-Run 干跑预览</button>
+            <button class="btn green" id="btnHunt" onclick="triggerHunt(false)">立即执行 Hunt</button>
+          </div>
+          <div class="muted" style="margin-bottom:6px;">实时执行日志（SSE）：</div>
+          <div id="liveLog" class="terminal">等待任务启动...</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:18px;">
+        <h2>最近执行记录</h2>
+        <div id="historyList" class="muted">暂无记录</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: REPORTS -->
+    <section id="tab-reports" class="tab-pane">
+      <div class="split">
+        <div class="card" style="padding:12px;">
+          <h2 style="margin-bottom:10px;">
+            已生成报告
+            <button class="btn secondary" style="padding:4px 9px;font-size:11px;" onclick="openFolder('reports')">打开目录</button>
+          </h2>
+          <div id="reportList" class="report-list"></div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+            <div style="display:flex;gap:8px;">
+              <button class="btn secondary" id="btnViewMd" onclick="switchReportView('md')">深度报告</button>
+              <button class="btn secondary" id="btnViewDemo" onclick="switchReportView('demo')">RUN_DEMO.ps1</button>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn secondary" id="btnCopyDemo" style="display:none;" onclick="copyDemo()">复制脚本</button>
+              <button class="btn secondary" id="btnOpenSandbox" style="display:none;" onclick="openCurrentSandbox()">打开沙箱目录</button>
+            </div>
+          </div>
+          <div id="reportMdView" class="md-body">请在左侧选择一份报告。</div>
+          <div id="reportDemoView" class="terminal" style="display:none;max-height:70vh;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CANDIDATES -->
+    <section id="tab-candidates" class="tab-pane">
+      <div class="card">
+        <h2>
+          Trendshift.io 实时候选榜
+          <button class="btn" id="btnLoadCands" onclick="loadCandidates()">抓取最新榜单</button>
+        </h2>
+        <div id="candStatus" class="muted" style="margin-bottom:10px;">点击“抓取最新榜单”实时拉取 Trendshift 并补全 GitHub 元数据。</div>
+        <div style="overflow-x:auto;">
+          <table class="cand-table">
+            <thead>
+              <tr><th>#</th><th>仓库</th><th>Stars / 语言</th><th>状态</th><th>简介</th></tr>
+            </thead>
+            <tbody id="candBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SETTINGS & LOGS -->
+    <section id="tab-settings" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <h2>触发规则与安全配置（config.json）</h2>
+          <div class="form-row">
+            <label class="field">7天窗口触发倒计时 (小时)
+              <input type="number" id="cfgWeeklyHrs" min="1" max="168" />
+            </label>
+            <label class="field">7天窗口最大已用 (%)
+              <input type="number" id="cfgWeeklyMax" min="1" max="95" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="field">月度窗口触发倒计时 (小时)
+              <input type="number" id="cfgMonthlyHrs" min="1" max="720" />
+            </label>
+            <label class="field">月度窗口最大已用 (%)
+              <input type="number" id="cfgMonthlyMax" min="1" max="95" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="field">用量硬刹车 (%)
+              <input type="number" id="cfgHardStop" min="10" max="99" />
+            </label>
+            <label class="field">两次运行最小冷却 (小时)
+              <input type="number" id="cfgCooldown" min="0" max="72" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="field">排除 Provider（逗号分隔，强烈建议保留 antigravity）
+              <input type="text" id="cfgExcluded" />
+            </label>
+          </div>
+          <div style="margin:12px 0;">
+            <div class="muted" style="margin-bottom:6px;">各 Provider 默认模型（点击下拉可选当前可用模型，也可手动输入）</div>
+            <div id="cfgProviderModels" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;"></div>
+            <datalist id="allModelsDatalist"></datalist>
+          </div>
+          <div class="form-row">
+            <label class="field">项目筛选兴趣偏好
+              <textarea id="cfgInterests"></textarea>
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="field">Docker 沙箱实跑模式
+              <select id="cfgSandboxMode">
+                <option value="off">关闭（仅两轮源码深读）</option>
+                <option value="auto">自动（优先本机 Docker，其次远程 SSH Docker）</option>
+                <option value="local-docker">仅本机 Docker</option>
+                <option value="ssh-docker">远程 SSH Docker 主机</option>
+              </select>
+            </label>
+            <label class="field">远程 SSH 主机别名（~/.ssh/config，如 my-docker-box）
+              <input type="text" id="cfgSandboxSsh" placeholder="留空表示不使用远程主机" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="chk"><input type="checkbox" id="cfgDeepMode" /> 深度模式（两轮抽读 10+ 源码 + 沙箱失败自动纠错重试）</label>
+            <label class="chk"><input type="checkbox" id="cfgCrossReview" /> 开启多模型对抗交叉评审 (Cross-Review)</label>
+          </div>
+          <div class="form-row">
+            <label class="chk"><input type="checkbox" id="cfgEnableAgy" /> 启用官方 agy CLI 直连（不走 Magpie）</label>
+            <label class="chk"><input type="checkbox" id="cfgSkipHeavy" /> 跳过重型原生编译 (Rust/C++/Swift)</label>
+            <label class="chk"><input type="checkbox" id="cfgEnableClone" /> 自动浅克隆到 sandbox/</label>
+            <label class="chk"><input type="checkbox" id="cfgEnableRclone" /> 自动 rclone 同步到 Google Drive</label>
+          </div>
+          <div class="form-row">
+            <button class="btn green" onclick="saveConfig()">保存配置</button>
+            <span id="cfgMsg" class="muted"></span>
+          </div>
+        </div>
+        <div class="card">
+          <h2>
+            每小时计划任务日志（logs/hunter.log）
+            <button class="btn secondary" style="padding:4px 10px;font-size:12px;" onclick="loadLogs()">刷新日志</button>
+          </h2>
+          <div id="scheduledLog" class="terminal" style="max-height:520px;">加载中...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let state = { overview: null, currentReport: null, reportView: 'md' };
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'settings') loadLogs();
+      });
+    });
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Minimal zero-dependency Markdown renderer
+    function renderMarkdown(md) {
+      const codeBlocks = [];
+      let text = md.replace(/```([\w-]*)\r?\n([\s\S]*?)```/g, (_, lang, code) => {
+        const id = codeBlocks.length;
+        codeBlocks.push(`<pre><code>${esc(code)}</code></pre>`);
+        return `@@CODEBLOCK_${id}@@`;
+      });
+
+      const lines = text.split(/\r?\n/);
+      let html = '';
+      let inList = false;
+      let inTable = false;
+
+      const inline = (s) => esc(s)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
+        .replace(/(^|\s)(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>');
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (/^@@CODEBLOCK_(\d+)@@$/.test(line.trim())) {
+          if (inList) { html += '</ul>'; inList = false; }
+          if (inTable) { html += '</tbody></table>'; inTable = false; }
+          html += codeBlocks[Number(line.trim().match(/\d+/)[0])];
+          continue;
+        }
+        if (/^\s*\|.+\|\s*$/.test(line)) {
+          if (inList) { html += '</ul>'; inList = false; }
+          const cells = line.trim().slice(1, -1).split('|').map((c) => c.trim());
+          if (!inTable) {
+            const next = lines[i + 1] || '';
+            if (/^\s*\|[\s:-]+\|/.test(next)) {
+              html += '<table><thead><tr>' + cells.map((c) => `<th>${inline(c)}</th>`).join('') + '</tr></thead><tbody>';
+              inTable = true;
+              i++;
+              continue;
+            }
+          } else {
+            html += '<tr>' + cells.map((c) => `<td>${inline(c)}</td>`).join('') + '</tr>';
+            continue;
+          }
+        } else if (inTable) {
+          html += '</tbody></table>';
+          inTable = false;
+        }
+
+        const hm = line.match(/^(#{1,3})\s+(.+)$/);
+        if (hm) {
+          if (inList) { html += '</ul>'; inList = false; }
+          const lvl = hm[1].length;
+          html += `<h${lvl}>${inline(hm[2])}</h${lvl}>`;
+        } else if (/^>\s?/.test(line)) {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<blockquote>${inline(line.replace(/^>\s?/, ''))}</blockquote>`;
+        } else if (/^\s*[-*]\s+/.test(line)) {
+          if (!inList) { html += '<ul>'; inList = true; }
+          html += `<li>${inline(line.replace(/^\s*[-*]\s+/, ''))}</li>`;
+        } else if (line.trim() === '') {
+          if (inList) { html += '</ul>'; inList = false; }
+        } else {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<p>${inline(line)}</p>`;
+        }
+      }
+      if (inList) html += '</ul>';
+      if (inTable) html += '</tbody></table>';
+      return html;
+    }
+
+    async function loadOverview() {
+      const res = await fetch('/api/overview');
+      const data = await res.json();
+      state.overview = data;
+
+      // Header pills
+      document.getElementById('gwPill').innerHTML = data.quota?.magpieActive
+        ? `<span class="dot"></span>Magpie ${esc(data.gatewayUrl)}`
+        : `<span class="dot"></span>独立模式（无 Magpie）`;
+      const t = data.task || {};
+      const taskHtml = t.exists
+        ? `<span class="dot ${t.state === 'Ready' ? '' : 'warn'}"></span>每小时巡检: ${esc(t.state)}${t.nextRun ? ' · 下次 ' + esc(t.nextRun.slice(11, 16)) : ''}`
+        : `<span class="dot warn"></span>未注册计划任务`;
+      document.getElementById('taskPill').innerHTML = taskHtml;
+
+      setRunningUI(Boolean(data.activeHunt));
+
+      // Trigger banner
+      const banner = document.getElementById('triggerBanner');
+      const triggers = data.quota?.triggers || [];
+      if (triggers.length > 0) {
+        banner.className = 'banner';
+        banner.innerHTML = `<div><strong>命中临期触发条件：</strong>${triggers.map((x) => `<span class="badge green">${esc(x.provider)}</span> ${esc(x.reason)}`).join(' &nbsp;|&nbsp; ')}</div><button class="btn green" onclick="triggerHunt(false)">立刻消化额度</button>`;
+      } else {
+        banner.className = 'banner idle';
+        banner.innerHTML = `<div class="muted">当前暂无达到临期触发阈值的 Provider 窗口（仍可在右侧控制台手动 --force 触发）。</div>`;
+      }
+
+      // Quota cards & dynamic Provider dropdown
+      const cardsEl = document.getElementById('quotaCards');
+      const accounts = data.quota?.accounts || [];
+      const provSel = document.getElementById('huntProvider');
+      const prevProv = provSel.value;
+      const seenProvs = new Set();
+      const provOpts = ['<option value="">自动（优先临期富余）</option>'];
+      for (const acc of accounts) {
+        if (acc.excluded || seenProvs.has(acc.provider)) continue;
+        seenProvs.add(acc.provider);
+        const tag = acc.backend === 'cli' ? '官方 CLI' : acc.backend === 'openai-api' ? 'OpenAI API' : 'Magpie';
+        provOpts.push(`<option value="${esc(acc.provider)}">${esc(acc.provider)} (${tag})</option>`);
+      }
+      provSel.innerHTML = provOpts.join('');
+      if (prevProv) provSel.value = prevProv;
+
+      cardsEl.innerHTML = accounts.map((acc) => {
+        const badge = acc.excluded
+          ? '<span class="badge danger">已排除</span>'
+          : acc.hardBlocked
+            ? '<span class="badge warn">已达硬刹车</span>'
+            : acc.backend === 'cli'
+              ? '<span class="badge">官方 CLI</span>'
+              : acc.backend === 'openai-api'
+                ? '<span class="badge">OpenAI API</span>'
+                : '<span class="badge green">Magpie</span>';
+        const wins = (acc.windows || []).filter((w) => w.kind === 'weekly' || w.kind === 'monthly' || w.kind === 'short').slice(0, 4);
+        const winHtml = wins.length
+          ? wins.map((w) => {
+              const cls = w.used >= 80 ? 'danger' : w.used >= 60 ? 'warn' : '';
+              const left = w.hoursLeft !== null && w.hoursLeft > 0 ? `剩余 ${w.hoursLeft}h 重置` : '窗口已过期/无';
+              return `<div class="win-row">
+                <div class="win-meta"><span>${esc(w.name)}${w.pool ? ' · ' + esc(w.pool) : ''}</span><span>${w.used}% · ${left}</span></div>
+                <div class="bar-bg"><div class="bar-fill ${cls}" style="width:${Math.min(100, w.used)}%"></div></div>
+              </div>`;
+            }).join('')
+          : '<div class="muted" style="margin-top:8px;">无周期窗口数据（余额/按量模式）</div>';
+
+        return `<div class="card" style="opacity:${acc.excluded ? 0.62 : 1}">
+          <h2 style="margin-bottom:4px;"><span>${esc(acc.provider)} ${acc.plan ? `<span class="muted">(${esc(acc.plan)})</span>` : ''}</span>${badge}</h2>
+          <div class="muted">更新于 ${esc((acc.readAt || 'n/a').replace('T', ' ').slice(0, 19))}</div>
+          ${winHtml}
+        </div>`;
+      }).join('');
+
+      // History
+      const histEl = document.getElementById('historyList');
+      if (data.history?.length) {
+        histEl.innerHTML = data.history.map((h) => {
+          const tok = h.usage?.total_tokens ? `${Math.round(h.usage.total_tokens / 1000)}k tok` : '';
+          const rev = h.reviewerModel ? ` · 评审 ${esc(h.reviewerModel)}` : '';
+          const files = h.readFilesCount ? ` · 读 ${h.readFilesCount} 文件` : '';
+          return `<div style="padding:7px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div><strong>${esc(h.repo)}</strong> <span class="badge">${esc(h.provider)}</span> <span class="muted">${esc(h.model)}${rev}${files}</span></div>
+            <div class="muted">${esc((h.at || '').replace('T', ' ').slice(0, 19))} ${tok ? '· ' + tok : ''} · ${h.sandboxExecuted ? 'Docker ✓' : '无容器'} · ${h.synced ? '已同步 Drive' : '未同步'}</div>
+          </div>`;
+        }).join('');
+      }
+
+      // Reports list
+      const reports = data.reports || [];
+      document.getElementById('reportCount').textContent = String(reports.length);
+      const listEl = document.getElementById('reportList');
+      listEl.innerHTML = reports.length
+        ? reports.map((r) => `
+          <div class="report-item ${state.currentReport?.file === r.file ? 'active' : ''}" onclick="openReport('${esc(r.file)}')">
+            <div class="r-title">${esc(r.title)}</div>
+            <div class="r-meta">
+              <span>${esc(r.date)}</span>
+              <span>${esc(r.repo)}</span>
+              ${r.provider ? `<span class="badge">${esc(r.provider)}</span>` : ''}
+              ${r.hasDemo ? '<span class="badge green">Demo</span>' : ''}
+            </div>
+          </div>`).join('')
+        : '<div class="muted">还没有生成过报告，先去跑一次 Hunt 吧。</div>';
+
+      if (reports.length && !state.currentReport) {
+        openReport(reports[0].file);
+      }
+
+      // Populate settings form
+      const cfg = data.config || {};
+      document.getElementById('cfgWeeklyHrs').value = cfg.quotaRules?.weeklyTriggerHoursBeforeReset ?? 24;
+      document.getElementById('cfgWeeklyMax').value = cfg.quotaRules?.weeklyMaxUsedPercent ?? 70;
+      document.getElementById('cfgMonthlyHrs').value = cfg.quotaRules?.monthlyTriggerHoursBeforeReset ?? 72;
+      document.getElementById('cfgMonthlyMax').value = cfg.quotaRules?.monthlyMaxUsedPercent ?? 80;
+      document.getElementById('cfgHardStop').value = cfg.quotaRules?.hardStopUsedPercent ?? 80;
+      document.getElementById('cfgCooldown').value = cfg.quotaRules?.minHoursBetweenRuns ?? 4;
+      document.getElementById('cfgExcluded').value = (cfg.excludedProviders || []).join(', ');
+      const pmEl = document.getElementById('cfgProviderModels');
+      const pm = cfg.providerModels || {};
+      pmEl.innerHTML = Object.entries(pm).map(([prov, mod]) =>
+        `<label class="field" style="min-width:0;">${esc(prov)}
+          <input type="text" data-pm-provider="${esc(prov)}" list="allModelsDatalist" value="${esc(mod)}" />
+        </label>`
+      ).join('');
+      document.getElementById('cfgInterests').value = cfg.trendshift?.interests || '';
+      document.getElementById('cfgDeepMode').checked = cfg.deepMode?.enabled !== false;
+      document.getElementById('cfgCrossReview').checked = cfg.deepMode?.enableCrossReview !== false;
+      document.getElementById('cfgSandboxMode').value = cfg.sandboxRunner?.mode || 'off';
+      document.getElementById('cfgSandboxSsh').value = cfg.sandboxRunner?.sshHost || '';
+      document.getElementById('cfgSkipHeavy').checked = cfg.sandboxRunner?.skipHeavyCompile !== false;
+      document.getElementById('cfgEnableAgy').checked = cfg.agy?.enabled !== false;
+      document.getElementById('cfgEnableClone').checked = cfg.demo?.enableClone !== false;
+      document.getElementById('cfgEnableRclone').checked = cfg.sync?.enableRclone !== false;
+    }
+
+    async function loadModels() {
+      try {
+        const res = await fetch('/api/models');
+        const data = await res.json();
+        const sel = document.getElementById('huntModel');
+        const list = data.models || [];
+        sel.innerHTML = '<option value="">跟随配置默认模型</option>' +
+          list.map((m) => `<option value="${esc(m.id)}">${esc(m.id)} (${esc(m.ownedBy)})</option>`).join('');
+        const dl = document.getElementById('allModelsDatalist');
+        if (dl) {
+          dl.innerHTML = list.map((m) => `<option value="${esc(m.id)}">${esc(m.displayName || m.id)}</option>`).join('');
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    async function openReport(file) {
+      const res = await fetch('/api/report?file=' + encodeURIComponent(file));
+      const data = await res.json();
+      state.currentReport = {
+        ...data,
+        meta: (state.overview?.reports || []).find((r) => r.file === file) || null,
+      };
+      document.getElementById('reportMdView').innerHTML = renderMarkdown(data.markdown || '');
+      document.getElementById('reportDemoView').textContent = data.demoScript || '该报告没有附带 RUN_DEMO.ps1 脚本。';
+      document.getElementById('btnCopyDemo').style.display = data.demoScript ? 'inline-block' : 'none';
+      document.getElementById('btnOpenSandbox').style.display = data.sandboxPath ? 'inline-block' : 'none';
+      switchReportView('md');
+      document.querySelectorAll('.report-item').forEach((el) => {
+        el.classList.toggle('active', el.getAttribute('onclick')?.includes(file));
+      });
+    }
+
+    function switchReportView(mode) {
+      state.reportView = mode;
+      document.getElementById('reportMdView').style.display = mode === 'md' ? 'block' : 'none';
+      document.getElementById('reportDemoView').style.display = mode === 'demo' ? 'block' : 'none';
+      document.getElementById('btnViewMd').className = mode === 'md' ? 'btn' : 'btn secondary';
+      document.getElementById('btnViewDemo').className = mode === 'demo' ? 'btn' : 'btn secondary';
+    }
+
+    function copyDemo() {
+      if (!state.currentReport?.demoScript) return;
+      navigator.clipboard.writeText(state.currentReport.demoScript);
+      const b = document.getElementById('btnCopyDemo');
+      b.textContent = '已复制 ✓';
+      setTimeout(() => (b.textContent = '复制脚本'), 1500);
+    }
+
+    async function openFolder(kind, safeName) {
+      await fetch('/api/open-folder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind, safeName }),
+      });
+    }
+
+    function openCurrentSandbox() {
+      const safeName = state.currentReport?.meta?.safeName;
+      if (safeName) openFolder('sandbox', safeName);
+    }
+
+    async function loadCandidates() {
+      const btn = document.getElementById('btnLoadCands');
+      btn.disabled = true;
+      document.getElementById('candStatus').textContent = '正在抓取 Trendshift.io 与 GitHub 元数据...';
+      try {
+        const res = await fetch('/api/candidates');
+        const data = await res.json();
+        const rows = data.candidates || [];
+        document.getElementById('candStatus').textContent = `共抓取 ${rows.length} 个热门项目（未读 ${rows.filter((r) => !r.seen).length} 个）。`;
+        document.getElementById('candBody').innerHTML = rows.map((r, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td><a href="${esc(r.url)}" target="_blank" rel="noreferrer"><strong>${esc(r.fullName)}</strong></a></td>
+            <td>★ ${r.stars ?? '?'} · ${esc(r.language || '?')}</td>
+            <td>${r.seen ? '<span class="badge muted">已分析</span>' : '<span class="badge green">未读</span>'}</td>
+            <td>${esc(r.description || '')}</td>
+          </tr>`).join('');
+      } catch (err) {
+        document.getElementById('candStatus').textContent = '抓取失败: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function saveConfig() {
+      const excluded = document.getElementById('cfgExcluded').value
+        .split(',').map((s) => s.trim()).filter(Boolean);
+      const providerModels = {};
+      document.querySelectorAll('#cfgProviderModels input[data-pm-provider]').forEach((el) => {
+        const p = el.getAttribute('data-pm-provider');
+        const v = el.value.trim();
+        if (p && v) providerModels[p] = v;
+      });
+      const payload = {
+        excludedProviders: excluded,
+        providerModels,
+        quotaRules: {
+          weeklyTriggerHoursBeforeReset: Number(document.getElementById('cfgWeeklyHrs').value),
+          weeklyMaxUsedPercent: Number(document.getElementById('cfgWeeklyMax').value),
+          monthlyTriggerHoursBeforeReset: Number(document.getElementById('cfgMonthlyHrs').value),
+          monthlyMaxUsedPercent: Number(document.getElementById('cfgMonthlyMax').value),
+          hardStopUsedPercent: Number(document.getElementById('cfgHardStop').value),
+          minHoursBetweenRuns: Number(document.getElementById('cfgCooldown').value),
+        },
+        trendshift: { interests: document.getElementById('cfgInterests').value.trim() },
+        demo: { enableClone: document.getElementById('cfgEnableClone').checked },
+        sync: { enableRclone: document.getElementById('cfgEnableRclone').checked },
+        agy: { enabled: document.getElementById('cfgEnableAgy').checked },
+        deepMode: {
+          enabled: document.getElementById('cfgDeepMode').checked,
+          enableCrossReview: document.getElementById('cfgCrossReview').checked,
+        },
+        sandboxRunner: {
+          mode: document.getElementById('cfgSandboxMode').value,
+          sshHost: document.getElementById('cfgSandboxSsh').value.trim(),
+          skipHeavyCompile: document.getElementById('cfgSkipHeavy').checked,
+        },
+      };
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      document.getElementById('cfgMsg').textContent = data.ok ? '已保存 ✓' : ('保存失败: ' + data.error);
+      if (data.ok) loadOverview();
+    }
+
+    async function loadLogs() {
+      const res = await fetch('/api/logs');
+      const data = await res.json();
+      const el = document.getElementById('scheduledLog');
+      el.textContent = data.lines?.length ? data.lines.join('\n') : '尚无计划任务日志（等第一次整点触发后生成）。';
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function setRunningUI(running) {
+      document.getElementById('btnHunt').disabled = running;
+      document.getElementById('btnDryRun').disabled = running;
+      document.getElementById('huntPill').style.display = running ? 'inline-flex' : 'none';
+      document.getElementById('runStateLabel').textContent = running ? '运行中...' : '空闲';
+    }
+
+    function appendLog(text, isErr = false) {
+      const el = document.getElementById('liveLog');
+      const span = document.createElement('span');
+      if (isErr) span.className = 'err';
+      span.textContent = text;
+      el.appendChild(span);
+      el.scrollTop = el.scrollHeight;
+    }
+
+    async function triggerHunt(dryRun) {
+      document.getElementById('liveLog').textContent = '';
+      const body = {
+        dryRun,
+        force: document.getElementById('chkForce').checked,
+        provider: document.getElementById('huntProvider').value || undefined,
+        model: document.getElementById('huntModel').value || undefined,
+        noClone: document.getElementById('chkNoClone').checked,
+        noSandbox: document.getElementById('chkNoSandbox').checked,
+        noSync: document.getElementById('chkNoSync').checked,
+      };
+      const res = await fetch('/api/hunt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        appendLog('启动失败: ' + (data.error || res.status) + '\n', true);
+      }
+    }
+
+    function connectSse() {
+      const es = new EventSource('/api/hunt/stream');
+      es.addEventListener('init', (e) => {
+        const d = JSON.parse(e.data);
+        setRunningUI(Boolean(d.activeHunt));
+        if (d.huntLogs?.length) {
+          document.getElementById('liveLog').textContent = '';
+          d.huntLogs.forEach((l) => appendLog(l.text, l.stream === 'stderr'));
+        }
+      });
+      es.addEventListener('start', () => {
+        setRunningUI(true);
+        document.getElementById('liveLog').textContent = '';
+      });
+      es.addEventListener('log', (e) => {
+        const l = JSON.parse(e.data);
+        appendLog(l.text, l.stream === 'stderr');
+      });
+      es.addEventListener('done', (e) => {
+        const d = JSON.parse(e.data);
+        appendLog(`\n[Finished with exit code ${d.code}]\n`, d.code !== 0);
+        setRunningUI(false);
+        loadOverview();
+      });
+    }
+
+    loadOverview();
+    loadModels();
+    connectSse();
+  </script>
+</body>
+</html>

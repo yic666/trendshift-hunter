@@ -1,0 +1,11 @@
+node_modules/
+config.json
+scripts/run-scheduled.ps1
+scripts/run-scheduled.vbs
+sandbox/
+reports/
+state/
+logs/
+*.log
+.DS_Store
+Thumbs.db
