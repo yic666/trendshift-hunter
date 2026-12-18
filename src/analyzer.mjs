@@ -433,7 +433,7 @@ ${sandboxBlock}
       { role: 'user', content: prompt },
     ],
     temperature: 0.3,
-    timeoutMs: 240000,
+    timeoutMs: 420000,
   });
 
   const { reportMd, demoPs1 } = parseReportAndDemo(res.content);
@@ -495,7 +495,7 @@ ${draftDemoPs1 || '(无)'}
       { role: 'user', content: prompt },
     ],
     temperature: 0.2,
-    timeoutMs: 240000,
+    timeoutMs: 420000,
   });
 
   const { reportMd, demoPs1 } = parseReportAndDemo(res.content);

@@ -199,9 +199,10 @@ export function runInDockerSandbox(repoDir, repo, config, suggestedCmds = []) {
   const runId = `${Date.now()}_${repo.fullName.replace(/[^A-Za-z0-9_-]/g, '_')}`;
   const remoteDir = `${remoteBase}/${runId}`;
   const sshBaseArgs = ['-o', 'ConnectTimeout=10', '-o', 'BatchMode=yes', sshHost];
+  const localTgz = path.join(path.dirname(repoDir), `.upload_${runId}.tar.gz`);
 
   try {
-    // 1. Create tar archive of repoDir (excluding heavy/vcs dirs) and stream into remoteDir via SSH
+    // 1. Create compressed .tar.gz file on disk (avoids spawnSync maxBuffer OOM on large repos)
     const tarExe = process.platform === 'win32' ? 'tar.exe' : 'tar';
     const tarRes = spawnSync(
       tarExe,
@@ -211,25 +212,34 @@ export function runInDockerSandbox(repoDir, repo, config, suggestedCmds = []) {
         '--exclude=target',
         '--exclude=dist',
         '--exclude=.venv',
-        '-cf',
-        '-',
+        '--exclude=*.mp4',
+        '--exclude=*.mov',
+        '--exclude=*.zip',
+        '--exclude=*.bin',
+        '--exclude=*.onnx',
+        '--exclude=*.safetensors',
+        '-czf',
+        localTgz,
         '-C',
         repoDir,
         '.',
       ],
-      { maxBuffer: 50 * 1024 * 1024, timeout: 60000 },
+      { encoding: 'utf8', timeout: 90000 },
     );
-    if (tarRes.status !== 0 || !tarRes.stdout) {
-      throw new Error(`tar failed: ${(tarRes.stderr || '').toString().slice(0, 300)}`);
+    if (tarRes.error || tarRes.status !== 0 || !fs.existsSync(localTgz)) {
+      const detail = tarRes.error?.message || tarRes.stderr || tarRes.stdout || `exit=${tarRes.status}`;
+      throw new Error(`tar failed: ${String(detail).slice(0, 300)}`);
     }
 
+    const tgzBuf = fs.readFileSync(localTgz);
     const uploadRes = spawnSync(
       'ssh',
-      [...sshBaseArgs, `mkdir -p '${remoteDir}' && tar -xf - -C '${remoteDir}'`],
-      { input: tarRes.stdout, encoding: 'utf8', timeout: 90000 },
+      [...sshBaseArgs, `mkdir -p '${remoteDir}' && tar -xzf - -C '${remoteDir}'`],
+      { input: tgzBuf, encoding: 'utf8', timeout: 120000, maxBuffer: 4 * 1024 * 1024 },
     );
-    if (uploadRes.status !== 0) {
-      throw new Error(`SSH upload failed: ${(uploadRes.stderr || uploadRes.stdout || '').slice(0, 300)}`);
+    if (uploadRes.error || uploadRes.status !== 0) {
+      const detail = uploadRes.error?.message || uploadRes.stderr || uploadRes.stdout || `exit=${uploadRes.status}`;
+      throw new Error(`SSH upload failed: ${String(detail).slice(0, 300)}`);
     }
 
     // 2. Execute disposable resource-capped Docker container on remote host
@@ -272,7 +282,12 @@ export function runInDockerSandbox(repoDir, repo, config, suggestedCmds = []) {
       skippedReason: `远程 Docker 沙箱执行失败: ${err.message}`,
     };
   } finally {
-    // Always clean up remote temp workspace
+    // Always clean up local temp tarball and remote temp workspace
+    try {
+      if (fs.existsSync(localTgz)) fs.unlinkSync(localTgz);
+    } catch {
+      // ignore
+    }
     try {
       spawnSync('ssh', [...sshBaseArgs, `rm -rf '${remoteDir}'`], {
         stdio: 'ignore',
